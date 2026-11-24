@@ -12,7 +12,7 @@
 | **Solução** | Um modelo YOLOv8 detecta a ausência de EPI nas câmeras, e cada infração confirmada vira um registro com foto de evidência. |
 | **Entrega** | Motor de IA (Python), API REST (ASP.NET Core), banco PostgreSQL em Docker e painel web (Blazor). |
 | **Destaques** | Regras de EPI por câmera aplicadas em cerca de 1 s, sem reiniciar. Alerta só após 10 quadros seguidos e com intervalo de 30 s. API protegida por chave. Painel com login (PBKDF2). Gráficos próprios que funcionam offline. |
-| **Contexto** | Projeto Integrador (C# e IA). [individual ou em equipe: descreva em uma linha o seu papel] |
+| **Contexto** | Projeto Integrador (C# e IA). |
  
 ## O que ele faz
  
