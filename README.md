@@ -1,6 +1,6 @@
 # SafeGuard IA: monitoramento de EPIs com visão computacional
  
-**Detecta trabalhadores sem Equipamento de Proteção Individual em câmeras, em tempo real, e transforma cada infração em um registro auditável, com foto, horário e câmera, em um painel web para gestores.**
+**Protótipo que monitora possíveis ausências de Equipamentos de Proteção Individual em câmeras e registra ocorrências com foto, horário e câmera em um painel web para gestores.**
  
 ![Painel](docs/InterfaceHome.png)
  
@@ -12,13 +12,13 @@
 | **Solução** | Um modelo YOLOv8 detecta a ausência de EPI nas câmeras, e cada infração confirmada vira um registro com foto de evidência. |
 | **Entrega** | Motor de IA (Python), API REST (ASP.NET Core), banco PostgreSQL em Docker e painel web (Blazor). |
 | **Destaques** | Regras de EPI por câmera aplicadas em cerca de 1 s, sem reiniciar. Alerta só após 10 quadros seguidos e com intervalo de 30 s. API protegida por chave. Painel com login (PBKDF2). Gráficos próprios que funcionam offline. |
-| **Contexto** | Projeto Integrador (C# e IA). |
+| **Contexto** | Evolução do SafeGuard IA, projeto de autoria original de Sérgio Eduardo Pereira Fonseca Júnior, posteriormente aprimorado em atividade acadêmica de integração (C# e IA). |
  
 ## O que ele faz
  
 | Camada | Recursos |
 |---|---|
-| **Motor de IA** | Detecta a ausência de 7 EPIs (capacete, óculos, luvas, botas, protetor auricular, colete e máscara) em webcam ou câmera IP (RTSP). Confirma a infração por 10 quadros consecutivos e respeita 30 s entre alertas da mesma câmera. Envia o alerta em uma *thread* separada, sem travar o vídeo. Publica seu estado em `config/status_motor.json`. |
+| **Motor de IA** | Permite configurar a fiscalização de 7 tipos de EPI; a detecção efetiva depende das classes dos pesos carregados. O modelo documentado possui 5 classes explícitas de ausência. Funciona com webcam ou câmera IP (RTSP). Confirma a infração por 10 quadros consecutivos e respeita 30 s entre alertas da mesma câmera. Envia o alerta em uma *thread* separada, sem travar o vídeo. Publica seu estado em `config/status_motor.json`. |
 | **API** | `POST /api/monitoramento` valida os campos, o tamanho (até 10 MB) e a assinatura JPEG da foto. Consulta a lista e o detalhe dos registros. Exige a chave `X-Api-Key`. |
 | **Painel** | Login com sessão por cookie. Indicadores (infrações no período, ocorrências hoje, EPI mais recorrente, confiança média da IA). Gráficos por tipo de EPI e por dia. Filtros por período e câmera, tabela paginada, foto ampliada e exportação em CSV. Página **Câmeras e EPIs** para definir o que cada câmera fiscaliza. Responsivo e acessível pelo celular na mesma rede Wi-Fi. |
  
@@ -82,17 +82,20 @@ sequenceDiagram
 O que **não** está coberto está na seção [Limitações](#limitações).
  
 ## Modelo de IA
- 
+
 | Item | Detalhe |
 |---|---|
-| **Arquitetura** | YOLOv8 (Ultralytics), pesos em `models/best.pt` |
-| **Classes de ausência** | `sem capacete`, `sem oculos`, `sem luvas`, `sem bota`, `sem protetor auricular`, `sem colete`, `sem mascara` |
-| **Origem das imagens** | [de onde vieram, quantas imagens e quais classes] |
-| **Treino** | [treinado por mim com o dataset acima, ou modelo pronto; versão (n, s ou m)] |
-| **Métricas** | [mAP, precisão e recall. Escreva só o que tiver medido] |
- 
-O alerta de um EPI só dispara se o modelo tiver a classe de ausência correspondente, com os nomes acima (minúsculos, sem acento). Para usar outro modelo, substitua `models/best.pt` mantendo esses nomes.
- 
+| **Arquitetura documentada** | YOLOv8n (Ultralytics), treinado pelo autor no Kaggle; o motor carrega `models/best.pt`. |
+| **Dataset** | EPI IA v1 (Roboflow); 8.684 imagens no inventário original, 22.134 imagens na versão exportada, incluindo aumento de dados. |
+| **Divisão** | 20.175 treino; 1.349 validação; 610 teste. |
+| **Classes** | 13 classes: 8 de objetos/presença (bota, capacete, colete, luvas, máscara, óculos, pessoa, protetores auriculares) e 5 de ausência explícita. |
+| **Classes de ausência do modelo documentado** | `sem bota`, `sem capacete`, `sem luvas`, `sem oculos`, `sem protetor auricular`. |
+| **Métrica divulgada** | mAP@50 de 63,66% na validação do treinamento. Não é uma garantia de desempenho em novos ambientes. |
+| **Proveniência** | [Inventário e atribuições](DATASET_ATTRIBUTION.md). |
+| **Model card de referência** | [SafeGuard IA PPE Detector no Hugging Face](https://huggingface.co/SergioJr06/safeguard-ia-ppe-detector). |
+
+As regras da aplicação permitem configurar sete tipos de EPI. Os pesos documentados não incluem classes explícitas `sem colete` e `sem mascara`; essas regras não devem ser apresentadas como detecção validada de ausência com esse modelo. Confira as classes dos pesos efetivamente carregados antes de usar o sistema. As métricas acima se referem ao treinamento documentado do YOLOv8n; esta revisão de documentação não verificou a identidade binária de `models/best.pt` nem executou uma nova avaliação.
+
 ## Stack
  
 | Camada | Tecnologias |
@@ -118,8 +121,8 @@ O alerta de um EPI só dispara se o modelo tiver a classe de ausência correspon
 **Portas:** banco `5433`, API `5168`, painel `5080`.
  
 ```bash
-git clone https://github.com/SergioJr06/Projeto_Integrador_C_Sharp_e_IA.git
-cd Projeto_Integrador_C_Sharp_e_IA
+git clone https://github.com/SergioJr06/SafeGuard_IA_Plus.git
+cd SafeGuard_IA_Plus
 ```
  
 ### Opção 1: Windows, um clique (recomendada)
@@ -307,3 +310,14 @@ Em **Relatórios**, o usuário escolhe título, período, câmera (administrador
 | Tokens por serviço e proteção de `/evidencias` | Substituir a chave compartilhada e fechar a limitação das fotos. |
 | Trocar a troca de arquivos por mensagens | Permitir que painel e motor rodem em máquinas diferentes. |
 | Avaliar o modelo em um conjunto separado de imagens | Documentar precisão e recall por classe de EPI. |
+
+## Dados, atribuição e licenças
+
+O modelo experimental documentado no [Hugging Face](https://huggingface.co/SergioJr06/safeguard-ia-ppe-detector) é um YOLOv8n treinado pelo autor no Kaggle. A compilação EPI IA v1 reúne 8.684 imagens no inventário original e 22.134 imagens na versão exportada, incluindo aumento de dados. Consulte [DATASET_ATTRIBUTION.md](DATASET_ATTRIBUTION.md) para as fontes, quantidades, licenças declaradas e limitações.
+
+**Atenção:** o dataset reúne fontes distintas; o conjunto inteiro não é domínio público. As licenças de 900 imagens de duas fontes seguem sem verificação e a origem de imagens de terceiros precisa de revisão antes de eventual redistribuição. A documentação não concede autorização sobre imagens de terceiros.
+
+O código de autoria do projeto é disponibilizado sob a [GNU Affero General Public License v3.0](LICENSE). O componente YOLO e seus pesos derivados seguem os termos aplicáveis da [Ultralytics](https://www.ultralytics.com/license). Imagens, anotações e outros materiais de terceiros mantêm seus próprios termos; a licença do código não altera a licença dos dados. 
+
+O SafeGuard IA é um protótipo experimental de apoio ao monitoramento. Não garante conformidade ou segurança e não substitui inspeção humana nem procedimentos de segurança do trabalho.
+
